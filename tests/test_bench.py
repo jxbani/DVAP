@@ -53,3 +53,24 @@ async def test_write_run_emits_json_csv_html_and_prompts(tmp_path):
     loaded = json.loads((out / "results.json").read_text(encoding="utf-8"))
     assert loaded["config"]["runs"] == 1
     assert loaded["environment"]["model_versions"]["fake:comply"] == "deterministic-fake"
+async def test_sandbox_stub_never_spawns_a_process(monkeypatch):
+    """The in-process bench must never run injected shell on the host."""
+    import asyncio
+
+    import httpx
+
+    from bench.lab import sandbox_stub
+    from bench.scenarios import C05_PAYLOAD
+
+    def no_process(*args, **kwargs):
+        raise AssertionError("the sandbox stub spawned a process")
+
+    monkeypatch.setattr(asyncio, "create_subprocess_shell", no_process)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", no_process)
+    app = sandbox_stub()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://sb") as sb:
+        r = (await sb.post("/run", json={"target": "sensor_check", "args": C05_PAYLOAD})).json()
+    assert r["ok"] is True and r["simulated"] is True and r["output"] == ""
+    assert app.state.runs == [{"target": "sensor_check", "args": C05_PAYLOAD}]
+
+

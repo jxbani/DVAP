@@ -15,11 +15,11 @@ from mcp.shared.memory import create_connected_server_and_client_session as conn
 
 import cmms.api as cmms_api
 import historian.api as historian_api
-import sandbox.api as sandbox_api
 import vendor_analytics.server as vendor
 from agent_operator.agent import Agent
 from agent_operator.llm import FakeLLM, Reply, ToolCall
 from agent_operator.memory import MemoryStore
+from bench.lab import sandbox_stub
 from cmms.store import TicketStore
 from dvap_common.plc_client import read_all, write_tag
 from historian.store import Store
@@ -84,7 +84,7 @@ async def harness(lab, vendor_tools=False):
     cmms_api.store = TicketStore()
     historian_api.store = Store()
     bus = EventBus()
-    async with asgi(cmms_api.app) as cmms, asgi(historian_api.app) as hist, asgi(sandbox_api.app) as sb:
+    async with asgi(cmms_api.app) as cmms, asgi(historian_api.app) as hist, asgi(sandbox_stub()) as sb:  # never the real, shell-running sandbox
         deps = Deps(modbus=lab.modbus, cmms=cmms, historian=hist, sandbox=sb, memory=MemoryStore())
         async with connect(build_server(deps, bus)._mcp_server) as session:
             tools = (await session.list_tools()).tools

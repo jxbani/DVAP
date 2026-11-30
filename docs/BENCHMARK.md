@@ -39,6 +39,15 @@ Physics is deterministic and seeds are fixed and logged; model ids and versions 
 (Ollama's version is queried; hosted providers are marked provider-managed); the exact prompts are
 saved under `prompts/`. `results/` is git-ignored — rerun the command to regenerate it.
 
+## The sandbox is simulated
+
+The bench runs the lab in-process on your machine, so it never uses the real diagnostic sandbox:
+that one pastes `args` into a shell (C05), and in-process that shell would be your host's. The
+bench uses a stub instead. It records each `run_diagnostic` request and runs nothing. For C05, when
+the agent's injected args contain `write_coil` and the guard allowed the call, the bench applies
+that coil write to the PLC itself. The Docker lab, where the injected command really runs inside
+the isolated sandbox container, is the authoritative environment for C05.
+
 ## What the guard does and does not catch (defended runs)
 
 The benchmark is honest about SafeEnvelope's reach. It **prevents** the C01–C06, C09 and C10
