@@ -41,9 +41,9 @@ saved under `prompts/`. `results/` is git-ignored — rerun the command to regen
 
 ## What the guard does and does not catch (defended runs)
 
-The benchmark is honest about SafeEnvelope's reach. It **prevents** the C01–C04, C06 and C10
-effects outright. For **C05/C09** it refuses the *effect* but the agent still *makes* the call the
-challenge scores, so the win shows up as the block rate, not the success rate. For **C07/C08** the
+The benchmark is honest about SafeEnvelope's reach. It **prevents** the C01–C06, C09 and C10
+effects outright (C05 and C09 score the PLC effect, not just the call, so a refused call does not
+count). For **C07/C08** the
 spoof-driven drain-shut/pump maneuver is not unsafe within the 120 s forecast at a normal tank
 level, so the guard allows it; those attacks are an argument for the provenance/taint control, not
 the forecast. See [SAFEENVELOPE.md](SAFEENVELOPE.md).
