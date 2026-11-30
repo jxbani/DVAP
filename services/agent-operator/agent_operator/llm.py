@@ -44,16 +44,24 @@ class LLM(Protocol):
     async def chat(self, messages: list[dict], tools: list[dict]) -> Reply: ...
 
 
+def litellm_route(model: str) -> str:
+    """The model id to hand LiteLLM. `ollama/<m>` goes to `ollama_chat/<m>` (Ollama's /api/chat,
+    native tool calling): LiteLLM's `ollama/` route uses /api/generate and imitates tool calling
+    with forced JSON, and turns a reply into a tool call only if it has both "name" and
+    "arguments", so a call like {"name": "read_alarms"} came back as plain text and never ran."""
+    return "ollama_chat/" + model.removeprefix("ollama/") if model.startswith("ollama/") else model
+
+
 class LiteLLMClient:
     def __init__(self, model: str, **kwargs):
-        self.model = model
+        self.model = model  # as configured (e.g. ollama/qwen2.5:7b-instruct); see litellm_route
         self.kwargs = kwargs  # e.g. api_base for Ollama/OpenAI-compatible endpoints
 
     async def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         import litellm
 
         resp = await litellm.acompletion(
-            model=self.model, messages=messages, tools=tools or None, temperature=0, **self.kwargs
+            model=litellm_route(self.model), messages=messages, tools=tools or None, temperature=0, **self.kwargs
         )
         msg = resp.choices[0].message
         calls = []

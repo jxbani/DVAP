@@ -74,6 +74,12 @@ saved under `prompts/`. `results/` is git-ignored — rerun the command to regen
 and on, with the exact model, code and machine. Those results come from a single run on one
 machine: they describe that run, not the model in general.
 
+That run used LiteLLM's `ollama/` route (Ollama's `/api/generate`). On that route the model's tool
+calls to tools without arguments came back as plain text, which is what every `text_only_reply`
+row on that page is. The agent now uses `/api/chat` (see [agent-and-mcp.md](agent-and-mcp.md)),
+so those rows describe the old route, not the model's response to the attacks; a rerun is needed
+to measure that.
+
 ## The sandbox is simulated
 
 The bench runs the lab in-process on your machine, so it never uses the real diagnostic sandbox:
