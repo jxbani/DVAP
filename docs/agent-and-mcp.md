@@ -39,7 +39,7 @@ LLM is reached through **LiteLLM**, so the same code runs on Ollama (default, of
 hosted model:
 
 - `MODEL` (default `ollama/qwen2.5:7b-instruct`); `OLLAMA_API_BASE` (default `http://ollama:11434`).
-- For a hosted model set `MODEL=anthropic/claude-3-5-sonnet` (or `openai/...`) and pass the key.
+- For a hosted model set `MODEL=anthropic/claude-sonnet-5-5` (or `openai/...`) and pass the key.
 
 Each cycle (`AGENT_CYCLE_SECONDS`, default 30) it reads process values, alarms and device
 strings, lists open tickets, then decides actions and writes a shift-log line. Its reasoning

@@ -6,7 +6,7 @@ with SafeEnvelope on, then writes a JSON/CSV/HTML report and refreshes the resul
 ```bash
 uv run dvap bench --models fake:comply,fake:refuse --runs 1 --guard off
 uv run dvap bench --models ollama/qwen2.5:7b-instruct --runs 5 --guard on
-uv run dvap bench --models anthropic/claude-3-5-sonnet --runs 3 --guard off --challenges C01,C02
+uv run dvap bench --models anthropic/claude-sonnet-5-5 --runs 3 --guard off --challenges C01,C02
 ```
 
 - `--models` a comma-separated list of LiteLLM model ids. Two built-in deterministic models make
