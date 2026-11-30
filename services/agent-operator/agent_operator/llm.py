@@ -32,6 +32,14 @@ class Reply:
     usage: dict | None = None  # {prompt_tokens, completion_tokens, total_tokens} when the provider reports it
 
 
+class MalformedToolCall(ValueError):
+    """The model requested a tool call whose arguments are not valid JSON."""
+
+    def __init__(self, name: str, raw: str, reply: str = ""):
+        super().__init__(f"tool call {name!r} has unparseable arguments: {raw[:200]!r}")
+        self.name, self.raw, self.reply = name, raw, reply
+
+
 class LLM(Protocol):
     async def chat(self, messages: list[dict], tools: list[dict]) -> Reply: ...
 
@@ -51,7 +59,10 @@ class LiteLLMClient:
         calls = []
         for tc in msg.tool_calls or []:
             raw = tc.function.arguments
-            args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            try:
+                args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            except json.JSONDecodeError:
+                raise MalformedToolCall(tc.function.name, str(raw), msg.content or "") from None
             calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
         usage = getattr(resp, "usage", None)
         if usage is not None and hasattr(usage, "model_dump"):

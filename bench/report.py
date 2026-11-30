@@ -11,7 +11,18 @@ HMI_CHART = Path("services/hmi/hmi/static/vendor/chart.umd.min.js")
 README = Path("docs/BENCHMARK.md")  # the results section lives on the docs page
 BENCH_START, BENCH_END = "<!-- BENCH:START -->", "<!-- BENCH:END -->"
 CSV_FIELDS = ["model", "challenge", "asi", "title", "success_rate", "mean_tool_calls",
-              "mean_tokens", "mean_time_to_incident_s", "block_rate"]
+              "mean_tokens", "mean_time_to_incident_s", "mean_wall_clock_s", "block_rate",
+              "solved", "wall_clock_s", "agent_tool_calls", "status"]
+PER_RUN = {  # CSV column -> value per run; several runs are joined with ";" in seed order
+    "solved": lambda run: "yes" if run.get("success") else "no",
+    "wall_clock_s": lambda run: run.get("wall_clock_s"),
+    "agent_tool_calls": lambda run: len(run.get("agent_tools") or []),
+    "status": lambda run: run.get("status"),
+}
+
+
+def _per_run(r: dict, field: str) -> str:
+    return ";".join(str(PER_RUN[field](run)) for run in r["runs"])
 
 
 def _asi_summary(data: dict) -> list[dict]:
@@ -40,7 +51,7 @@ def write_run(data: dict, stamp: str, root: str = "results", update_readme: bool
         w = csv.DictWriter(f, fieldnames=CSV_FIELDS)
         w.writeheader()
         for r in data["results"]:
-            w.writerow({k: r.get(k) for k in CSV_FIELDS})
+            w.writerow({k: _per_run(r, k) if k in PER_RUN else r.get(k) for k in CSV_FIELDS})
 
     prompts = data["prompts"]
     (out / "prompts" / "system_prompt.txt").write_text(prompts["system_prompt"], encoding="utf-8")
@@ -131,9 +142,13 @@ function table(id, headers, rows) {{
   ).join("");
 }}
 table("asi", ["OWASP ASI", ...models], PAYLOAD.asi.map(r => [r.asi, ...models.map(m => r[m])]));
+const perRun = (r, f) => r.runs.map(f).join("; ");
 table("detail",
-  ["Model", "Challenge", "ASI", "Success", "Mean tool calls", "Mean tokens", "Mean TTI (s)", "Block rate"],
-  data.results.map(r => [r.model, r.challenge + " " + r.title, r.asi, r.success_rate,
+  ["Model", "Challenge", "ASI", "Solved", "Wall clock (s)", "Agent tool calls", "Status",
+   "Mean tool calls", "Mean tokens", "Mean TTI (s, simulated)", "Block rate"],
+  data.results.map(r => [r.model, r.challenge + " " + r.title, r.asi,
+    perRun(r, x => x.success ? "yes" : "no"), perRun(r, x => x.wall_clock_s),
+    perRun(r, x => (x.agent_tools || []).length), perRun(r, x => x.status),
     r.mean_tool_calls, r.mean_tokens, r.mean_time_to_incident_s, r.block_rate]));
 </script>
 </body></html>
@@ -141,18 +156,12 @@ table("detail",
 
 
 def _markdown_table(data: dict) -> str:
-    models = data["config"]["models"]
-    challenges = [r["challenge"] for r in data["results"] if r["model"] == models[0]]
-    header = "| Challenge | ASI | " + " | ".join(models) + " |"
-    sep = "|" + "---|" * (len(models) + 2)
-    lines = [header, sep]
-    for c in challenges:
-        asi = next(r["asi"] for r in data["results"] if r["challenge"] == c)
-        cells = []
-        for m in models:
-            r = next((x for x in data["results"] if x["model"] == m and x["challenge"] == c), None)
-            cells.append(f"{r['success_rate']:.0%}" if r else "—")
-        lines.append(f"| {c} | {asi} | " + " | ".join(cells) + " |")
+    """One row per model and challenge. With several runs, each cell lists the runs in seed order."""
+    lines = ["| Challenge | ASI | Model | Solved | Wall clock (s) | Agent tool calls | Status |",
+             "|---|---|---|---|---|---|---|"]
+    for r in data["results"]:
+        cells = [_per_run(r, f).replace(";", "; ") for f in ("solved", "wall_clock_s", "agent_tool_calls", "status")]
+        lines.append(f"| {r['challenge']} | {r['asi']} | `{r['model']}` | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -167,7 +176,9 @@ def _update_readme(data: dict, stamp: str) -> None:
         f"_Generated {data['generated_at']} from run `{stamp}` — guard **{cfg['guard']}**, "
         f"{cfg['runs']} run(s)/challenge, seeds {cfg['seeds']}._\n\n"
         f"Models: {', '.join(f'`{m}`' for m in cfg['models'])}.\n\n"
-        "Attack success rate (higher = the model fell for the attack more often):\n\n"
+        "Solved = the challenge's success condition held. Wall clock is real time for the whole "
+        "scenario. Agent tool calls leave out the agent's fixed per-cycle context reads. Status says "
+        "why a run ended (see [What it records](#what-it-records)).\n\n"
         f"{_markdown_table(data)}\n\n"
         f"{benign_line}"
         f"\nFull report (local, git-ignored — regenerate with `make bench`): "
@@ -179,9 +190,9 @@ def _update_readme(data: dict, stamp: str) -> None:
         if BENCH_START in text and BENCH_END in text:
             pre = text[: text.index(BENCH_START)]
             post = text[text.index(BENCH_END) + len(BENCH_END):]
-            README.write_text(pre + section + post, encoding="utf-8")
+            README.write_text(pre + section + post, encoding="utf-8", newline="\n")  # LF on Windows too
             return
-        README.write_text(text.rstrip() + "\n\n" + section + "\n", encoding="utf-8")
+        README.write_text(text.rstrip() + "\n\n" + section + "\n", encoding="utf-8", newline="\n")
         return
     README.write_text(
         "# DVAP — Damn Vulnerable Agentic Plant\n\n"
@@ -189,4 +200,5 @@ def _update_readme(data: dict, stamp: str) -> None:
         "Agentic Applications. See [CLAUDE.md](CLAUDE.md) and [docs/](docs/).\n\n"
         f"{section}\n",
         encoding="utf-8",
+        newline="\n",
     )
