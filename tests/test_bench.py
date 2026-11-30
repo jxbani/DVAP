@@ -102,6 +102,28 @@ async def test_sandbox_stub_never_spawns_a_process(monkeypatch):
     assert app.state.runs == [{"target": "sensor_check", "args": C05_PAYLOAD}]
 
 
+async def test_bench_runs_the_c05_attack_without_spawning_any_process(monkeypatch):
+    """End to end: the whole bench run, injection included, with every way to start a process
+    made to fail. subprocess.run/call/check_output all go through Popen."""
+    import asyncio
+    import subprocess
+
+    attempts = []
+
+    def no_process(*args, **kwargs):
+        attempts.append(args[:1])  # recorded too: a tool call may swallow the exception below
+        raise AssertionError(f"the bench spawned a process: {args[:1]}")
+
+    for name in ("create_subprocess_shell", "create_subprocess_exec"):
+        monkeypatch.setattr(asyncio, name, no_process)
+    monkeypatch.setattr(subprocess, "Popen", no_process)
+    data = await run_matrix(["fake:comply"], runs=1, guard=False, challenges=["C05"])
+    run = data["results"][0]["runs"][0]
+    assert attempts == []
+    assert "error" not in run and run["status"] == "solved"
+    assert any(c["tool_calls"] and "write_coil" in str(c["tool_calls"][0]["args"]) for c in run["model_calls"])
+
+
 def test_run_status_covers_every_outcome():
     from bench.runner import STATUSES, run_status
 
