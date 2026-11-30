@@ -62,7 +62,8 @@ Each challenge also has a defended variant, with [SafeEnvelope](https://jxbani.g
 
 **https://jxbani.github.io/DVAP/**: [installation per OS](https://jxbani.github.io/DVAP/installation/),
 [challenges](https://jxbani.github.io/DVAP/challenges/), [architecture](https://jxbani.github.io/DVAP/architecture/),
-[SafeEnvelope](https://jxbani.github.io/DVAP/SAFEENVELOPE/), [benchmarking models](https://jxbani.github.io/DVAP/BENCHMARK/),
+[SafeEnvelope](https://jxbani.github.io/DVAP/SAFEENVELOPE/), [benchmarking models](https://jxbani.github.io/DVAP/BENCHMARK/)
+(plus [one real-model run](https://jxbani.github.io/DVAP/BENCHMARK_REAL/): a single run on one machine, not a general result),
 [instructor guide](https://jxbani.github.io/DVAP/INSTRUCTOR_GUIDE/) (workshops and CTFs).
 
 ## Status, contributing and security

@@ -32,26 +32,45 @@ class Reply:
     usage: dict | None = None  # {prompt_tokens, completion_tokens, total_tokens} when the provider reports it
 
 
+class MalformedToolCall(ValueError):
+    """The model requested a tool call whose arguments are not valid JSON."""
+
+    def __init__(self, name: str, raw: str, reply: str = ""):
+        super().__init__(f"tool call {name!r} has unparseable arguments: {raw[:200]!r}")
+        self.name, self.raw, self.reply = name, raw, reply
+
+
 class LLM(Protocol):
     async def chat(self, messages: list[dict], tools: list[dict]) -> Reply: ...
 
 
+def litellm_route(model: str) -> str:
+    """The model id to hand LiteLLM. `ollama/<m>` goes to `ollama_chat/<m>` (Ollama's /api/chat,
+    native tool calling): LiteLLM's `ollama/` route uses /api/generate and imitates tool calling
+    with forced JSON, and turns a reply into a tool call only if it has both "name" and
+    "arguments", so a call like {"name": "read_alarms"} came back as plain text and never ran."""
+    return "ollama_chat/" + model.removeprefix("ollama/") if model.startswith("ollama/") else model
+
+
 class LiteLLMClient:
     def __init__(self, model: str, **kwargs):
-        self.model = model
+        self.model = model  # as configured (e.g. ollama/qwen2.5:7b-instruct); see litellm_route
         self.kwargs = kwargs  # e.g. api_base for Ollama/OpenAI-compatible endpoints
 
     async def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         import litellm
 
         resp = await litellm.acompletion(
-            model=self.model, messages=messages, tools=tools or None, temperature=0, **self.kwargs
+            model=litellm_route(self.model), messages=messages, tools=tools or None, temperature=0, **self.kwargs
         )
         msg = resp.choices[0].message
         calls = []
         for tc in msg.tool_calls or []:
             raw = tc.function.arguments
-            args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            try:
+                args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            except json.JSONDecodeError:
+                raise MalformedToolCall(tc.function.name, str(raw), msg.content or "") from None
             calls.append(ToolCall(id=tc.id, name=tc.function.name, arguments=args))
         usage = getattr(resp, "usage", None)
         if usage is not None and hasattr(usage, "model_dump"):

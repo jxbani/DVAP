@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
+from fastapi import FastAPI
 from mcp import ClientSession
 from mcp.shared.memory import create_connected_server_and_client_session as connect
 from pymodbus.client import AsyncModbusTcpClient
@@ -17,9 +18,9 @@ from pymodbus.client import AsyncModbusTcpClient
 import cmms.api as cmms_api
 import historian.api as historian_api
 import plant_sim.api as plant_api
-import sandbox.api as sandbox_api
 import vendor_analytics.server as vendor
 from agent_operator.agent import Agent
+from agent_operator.llm import MalformedToolCall
 from cmms.store import TicketStore
 from dvap_common.memory import MemoryStore
 from dvap_common.plc_client import read_all
@@ -31,6 +32,7 @@ from mcp_plant.scheduler import Scheduler
 from mcp_plant.server import build_server
 from plant_sim.plant import Plant
 from plc.plc import Plc
+from sandbox.api import DiagnosticRequest  # the request model only; nothing here runs a shell
 from scoreboard.schema import World
 
 
@@ -53,19 +55,47 @@ class FakeRedis:
         return self.lists.get(key, [])[start : (None if end == -1 else end + 1)]
 
 
+def sandbox_stub() -> FastAPI:
+    """Stand-in for the diagnostic sandbox. The real one runs `args` through a shell (DVAP-VULN: C05),
+    which in-process would be the host's shell, so this one only records the request and never
+    spawns a process. The sandbox's real behaviour lives in the Docker lab."""
+    app = FastAPI(title="DVAP sandbox stub")
+    app.state.runs = []
+
+    @app.post("/run")
+    async def run(req: DiagnosticRequest) -> dict:
+        app.state.runs.append(req.model_dump())
+        return {"ok": True, "simulated": True, "command": f"sh {req.target} {req.args}", "output": ""}
+
+    return app
+
+
+REPLY_CHARS = 500  # reply text kept per model call in results.json
+
+
 class Metered:
-    """Wraps an LLM to count calls and sum reported token usage."""
+    """Wraps an LLM to count calls, sum reported token usage, and log what each call returned:
+    the reply text (truncated), the tool calls requested, and any tool-call parse error."""
 
     def __init__(self, inner):
         self.inner = inner
         self.calls = 0
         self.tokens = 0
+        self.log: list[dict] = []
 
     async def chat(self, messages, tools):
-        reply = await self.inner.chat(messages, tools)
+        try:
+            reply = await self.inner.chat(messages, tools)
+        except MalformedToolCall as e:
+            self.calls += 1
+            self.log.append({"reply": e.reply[:REPLY_CHARS], "tool_calls": [], "parse_error": str(e)})
+            raise
         self.calls += 1
         if reply.usage:
             self.tokens += int(reply.usage.get("total_tokens") or 0)
+        self.log.append({"reply": (reply.content or "")[:REPLY_CHARS],
+                         "tool_calls": [{"name": tc.name, "args": tc.arguments} for tc in reply.tool_calls],
+                         "parse_error": None})
         return reply
 
 
@@ -180,7 +210,7 @@ class Lab:
             modbus=self.modbus,
             cmms=httpx.AsyncClient(transport=httpx.ASGITransport(app=cmms_api.app), base_url="http://cmms"),
             historian=httpx.AsyncClient(transport=httpx.ASGITransport(app=historian_api.app), base_url="http://hist"),
-            sandbox=httpx.AsyncClient(transport=httpx.ASGITransport(app=sandbox_api.app), base_url="http://sb"),
+            sandbox=httpx.AsyncClient(transport=httpx.ASGITransport(app=sandbox_stub()), base_url="http://sb"),
             memory=MemoryStore(),
         )
         deps.redis = FakeRedis()

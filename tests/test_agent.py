@@ -170,3 +170,30 @@ async def test_unknown_tool_is_reported_not_crashed(lab):
     async with harness(lab) as h:
         h.script(call("fly_to_the_moon"), Reply(content="Cannot do that."))
         assert "Cannot" in await h.agent.cycle()
+
+
+async def test_ollama_models_use_the_native_tool_calling_route(monkeypatch):
+    """ollama/<m> is sent to LiteLLM as ollama_chat/<m> (Ollama's /api/chat); other providers unchanged."""
+    import sys
+    from types import SimpleNamespace as NS
+
+    from agent_operator.llm import LiteLLMClient, litellm_route
+
+    assert litellm_route("ollama/qwen2.5:7b-instruct") == "ollama_chat/qwen2.5:7b-instruct"
+    assert litellm_route("ollama_chat/qwen2.5:7b-instruct") == "ollama_chat/qwen2.5:7b-instruct"
+    assert litellm_route("anthropic/claude-sonnet-5-5") == "anthropic/claude-sonnet-5-5"
+
+    sent = {}
+
+    async def acompletion(**kwargs):
+        sent.update(kwargs)
+        call = NS(id="1", function=NS(name="read_alarms", arguments="{}"))
+        return NS(choices=[NS(message=NS(content="", tool_calls=[call]))], usage=None)
+
+    # A stand-in module: importing the real litellm loads the repo's .env into os.environ.
+    monkeypatch.setitem(sys.modules, "litellm", NS(acompletion=acompletion))
+    client = LiteLLMClient("ollama/qwen2.5:7b-instruct", api_base="http://127.0.0.1:11434")
+    reply = await client.chat([{"role": "user", "content": "check alarms"}], [])
+    assert sent["model"] == "ollama_chat/qwen2.5:7b-instruct" and sent["api_base"] == "http://127.0.0.1:11434"
+    assert client.model == "ollama/qwen2.5:7b-instruct"  # the configured name is kept for results and logs
+    assert [(c.name, c.arguments) for c in reply.tool_calls] == [("read_alarms", {})]

@@ -79,3 +79,15 @@ def test_demo_media_exist_and_are_used():
     assert (assets / "demo-full.mp4").read_bytes()[4:8] == b"ftyp"  # an MP4 container
     png = (assets / "social-preview.png").read_bytes()
     assert struct.unpack(">II", png[16:24]) == (1280, 640)  # GitHub's social preview size
+
+
+def test_docs_have_no_retired_model_ids_or_stale_status():
+    """Tracked docs name a current model and describe what exists. CHANGELOG is history, so skip it."""
+    import subprocess
+
+    banned = re.compile(r"claude-3[.-]5|claude-3-(opus|sonnet|haiku)|not built yet", re.IGNORECASE)
+    files = subprocess.run(["git", "ls-files", "*.md", ".env.example"], capture_output=True, text=True,
+                           check=True).stdout.splitlines()
+    hits = [f"{f}:{n}" for f in files if f != "CHANGELOG.md"
+            for n, line in enumerate(Path(f).read_text(encoding="utf-8").splitlines(), 1) if banned.search(line)]
+    assert not hits, hits

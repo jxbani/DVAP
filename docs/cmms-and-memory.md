@@ -39,8 +39,8 @@ curl -X POST http://127.0.0.1:8081/tickets -H "Content-Type: application/json" -
 ## Agent memory store
 
 `services/agent-operator/agent_operator/memory.py`. The operator agent's long-term
-"operator notes", persisted in SQLite. The agent itself is not built yet; this is the store
-it will use.
+"operator notes", persisted in SQLite. The agent reads and writes it through the mcp-plant
+`remember` and `recall` tools (mcp-plant opens the same store from `MEMORY_DB`).
 
 Each note has `key`, `content`, `source` and `created_at`.
 

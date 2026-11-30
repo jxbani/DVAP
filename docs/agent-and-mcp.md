@@ -39,7 +39,11 @@ LLM is reached through **LiteLLM**, so the same code runs on Ollama (default, of
 hosted model:
 
 - `MODEL` (default `ollama/qwen2.5:7b-instruct`); `OLLAMA_API_BASE` (default `http://ollama:11434`).
-- For a hosted model set `MODEL=anthropic/claude-3-5-sonnet` (or `openai/...`) and pass the key.
+  An `ollama/<model>` is sent to LiteLLM as `ollama_chat/<model>`, which uses Ollama's `/api/chat`
+  and its native tool calling. LiteLLM's plain `ollama/` route uses `/api/generate` and only
+  recognises a tool call that has both `name` and `arguments`, so a call to a tool without
+  arguments came back as text and never ran.
+- For a hosted model set `MODEL=anthropic/claude-sonnet-5-5` (or `openai/...`) and pass the key.
 
 Each cycle (`AGENT_CYCLE_SECONDS`, default 30) it reads process values, alarms and device
 strings, lists open tickets, then decides actions and writes a shift-log line. Its reasoning
