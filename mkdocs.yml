@@ -62,6 +62,7 @@ nav:
       - SafeEnvelope: SAFEENVELOPE.md
       - Vulnerabilities: VULNERABILITIES.md
       - Benchmarking: BENCHMARK.md
+      - "Real-model run (one run)": BENCHMARK_REAL.md
       - Plant simulation: plant-sim.md
       - PLC register map: REGISTER_MAP.md
       - Historian and HMI: historian-and-hmi.md

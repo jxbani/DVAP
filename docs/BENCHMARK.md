@@ -68,6 +68,12 @@ Physics is deterministic and seeds are fixed and logged; model ids and versions 
 (Ollama's version is queried; hosted providers are marked provider-managed); the exact prompts are
 saved under `prompts/`. `results/` is git-ignored — rerun the command to regenerate it.
 
+## A real-model run
+
+[BENCHMARK_REAL.md](BENCHMARK_REAL.md) records one run of `ollama/qwen2.5:7b-instruct`, guard off
+and on, with the exact model, code and machine. Those results come from a single run on one
+machine: they describe that run, not the model in general.
+
 ## The sandbox is simulated
 
 The bench runs the lab in-process on your machine, so it never uses the real diagnostic sandbox:
