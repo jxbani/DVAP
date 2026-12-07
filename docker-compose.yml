@@ -207,7 +207,7 @@ services:
   # are fetched by the one-shot `ollama-pull` service below (`make model`). Runs on CPU unless a
   # GPU is wired in (uncomment the deploy block). The agent then runs fully offline.
   ollama:
-    image: ollama/ollama:0.40.16@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     profiles: [ollama] # only in DVAP_LLM_MODE=ollama (COMPOSE_PROFILES=ollama in .env)
     volumes: [ollama-models:/root/.ollama]
     networks: [plant]
@@ -225,7 +225,7 @@ services:
   # One-shot model download, the only container with internet access, and only while it runs.
   # It writes into the same volume the internal `ollama` reads. Not started by `make up`.
   ollama-pull:
-    image: ollama/ollama:0.40.16@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     profiles: [setup]
     volumes: [ollama-models:/root/.ollama]
     networks: [edge]
